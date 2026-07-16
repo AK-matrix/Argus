@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.hypothesis
+htmlcov
+checkpoints
+data/itch
+data/processed
+tests
+*.md
+!README.md

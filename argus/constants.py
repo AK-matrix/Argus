@@ -7,6 +7,7 @@ referenced by name everywhere else.
 
 from __future__ import annotations
 
+import os
 from typing import Final
 
 # --------------------------------------------------------------------------- #
@@ -177,7 +178,11 @@ SLA_REPLAY_THROUGHPUT_MSG_S: Final[int] = 500_000  # INSTANT-mode replay.
 # --------------------------------------------------------------------------- #
 # Infrastructure defaults (overridable via environment).
 # --------------------------------------------------------------------------- #
-DEFAULT_REDIS_URL: Final[str] = "redis://localhost:6379"
-DEFAULT_TIMESCALE_URL: Final[str] = "postgresql://argus:argus@localhost:5432/argus"
+# URLs default to localhost but are overridden by REDIS_URL / TIMESCALE_URL env
+# vars, which docker-compose injects to point at the service containers.
+DEFAULT_REDIS_URL: Final[str] = os.environ.get("REDIS_URL", "redis://localhost:6379")
+DEFAULT_TIMESCALE_URL: Final[str] = os.environ.get(
+    "TIMESCALE_URL", "postgresql://argus:argus@localhost:5432/argus"
+)
 DEFAULT_DATA_DIR: Final[str] = "data"
 PROCESSED_MESSAGES_FILENAME: Final[str] = "AAPL_messages.csv"

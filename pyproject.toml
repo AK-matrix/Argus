@@ -92,6 +92,8 @@ module = [
     "fakeredis.*",
     "alembic.*",
     "sqlalchemy.*",
+    "airflow.*",
+    "uvicorn.*",
 ]
 ignore_missing_imports = true
 

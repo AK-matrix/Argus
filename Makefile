@@ -25,7 +25,7 @@ parse-itch: ## Stream the ITCH file and write AAPL_messages.csv.
 
 .PHONY: replay
 replay: ## Replay AAPL_messages.csv through the LOB in INSTANT mode.
-	$(PYTHON) -m argus.pipeline.runner --messages "$(MESSAGES)" --replay-speed INSTANT --no-io
+	$(PYTHON) -m argus.pipeline.runner --messages "$(MESSAGES)" --replay-speed INSTANT --no-io --no-infer
 
 .PHONY: train
 train: ## Train DeepLOB and export deeplob.onnx.
