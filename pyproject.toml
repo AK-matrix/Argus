@@ -79,6 +79,10 @@ module = [
     "prometheus_client.*",
     "pandas.*",
     "scipy.*",
+    "asyncpg.*",
+    "fakeredis.*",
+    "alembic.*",
+    "sqlalchemy.*",
 ]
 ignore_missing_imports = true
 
