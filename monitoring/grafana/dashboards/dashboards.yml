@@ -1,0 +1,12 @@
+# Grafana dashboard provider — loads JSON dashboards from this directory.
+apiVersion: 1
+
+providers:
+  - name: ARGUS
+    orgId: 1
+    folder: ARGUS
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

@@ -1,0 +1,12 @@
+# Grafana datasource provisioning: wire a Prometheus source at the conventional
+# address. When Prometheus is not running the dashboards simply show no data;
+# Grafana itself still starts healthy.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
