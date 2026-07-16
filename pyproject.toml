@@ -106,6 +106,12 @@ markers = [
     "benchmark: performance benchmarks (pytest-benchmark)",
     "slow: long-running tests over the full dataset",
 ]
+filterwarnings = [
+    # Third-party noise unrelated to ARGUS behaviour.
+    "ignore:.*urllib3.*:Warning",
+    "ignore::UserWarning:torch.onnx",
+    "ignore::torch.jit.TracerWarning",
+]
 
 [tool.coverage.report]
 fail_under = 85

@@ -172,6 +172,19 @@ def main() -> None:
         default=0,
         help="Advance past this many messages before recording (skips pre-market).",
     )
+    ap.add_argument(
+        "--horizon",
+        type=int,
+        default=100,
+        help="Label horizon in snapshots (PRD nominal 5 is degenerate at event resolution).",
+    )
+    ap.add_argument(
+        "--flat-threshold",
+        type=float,
+        default=2e-5,
+        help="Flat-class return threshold, calibrated to balance classes.",
+    )
+    ap.add_argument("--cache", default=None, help="npz cache for the snapshot matrix.")
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--lr", type=float, default=1e-3)
@@ -184,7 +197,15 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     log.info("training_start", device=str(device), max_snapshots=args.max_snapshots)
 
-    splits = build_splits(args.messages, max_snapshots=args.max_snapshots, skip=args.skip)
+    splits = build_splits(
+        args.messages,
+        max_snapshots=args.max_snapshots,
+        skip=args.skip,
+        horizon=args.horizon,
+        flat_threshold=args.flat_threshold,
+        cache_path=args.cache,
+    )
+    report_label_config = {"horizon": args.horizon, "flat_threshold": args.flat_threshold}
     model, report = train(
         splits,
         epochs=args.epochs,
@@ -193,6 +214,7 @@ def main() -> None:
         checkpoint_dir=Path(args.checkpoint_dir),
         device=device,
     )
+    report.update(report_label_config)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

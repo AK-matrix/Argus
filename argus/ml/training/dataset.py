@@ -44,15 +44,24 @@ FloatArray = npt.NDArray[np.float64]
 
 
 def build_snapshot_matrix(
-    message_csv: str | Path, max_snapshots: int | None = None, skip: int = 0
+    message_csv: str | Path,
+    max_snapshots: int | None = None,
+    skip: int = 0,
+    cache_path: str | Path | None = None,
 ) -> tuple[FloatArray, FloatArray]:
     """Replay messages and return ``(snapshots (M,40), mids (M,))``.
 
     One row per applied message. O(M) memory in the number of snapshots kept.
     ``skip`` advances the book past the first ``skip`` messages *before* recording
     begins (the book stays consistent), which is used to train on the
-    active regular-hours window rather than the thin pre-market open.
+    active regular-hours window rather than the thin pre-market open. When
+    ``cache_path`` exists the matrix is loaded from it, skipping the replay.
     """
+    if cache_path is not None and Path(cache_path).exists():
+        cached = np.load(cache_path)
+        log.info("snapshot_matrix_cache_hit", path=str(cache_path), rows=cached["snaps"].shape[0])
+        return cached["snaps"], cached["mids"]
+
     lob = LimitOrderBook(strict=False)
     snaps: list[FloatArray] = []
     mids: list[float] = []
@@ -69,20 +78,37 @@ def build_snapshot_matrix(
         if max_snapshots is not None and len(snaps) >= max_snapshots:
             break
     matrix = np.asarray(snaps, dtype=np.float64)
+    mid_arr = np.asarray(mids, dtype=np.float64)
     log.info("snapshot_matrix_built", rows=matrix.shape[0])
-    return matrix, np.asarray(mids, dtype=np.float64)
+    if cache_path is not None:
+        Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
+        np.savez(cache_path, snaps=matrix, mids=mid_arr)
+    return matrix, mid_arr
 
 
-def make_labels(mids: FloatArray, horizon: int = LABEL_HORIZON_K) -> npt.NDArray[np.int64]:
-    """Label each snapshot by mid-price direction ``horizon`` steps ahead."""
+def make_labels(
+    mids: FloatArray,
+    horizon: int = LABEL_HORIZON_K,
+    flat_threshold: float = LABEL_FLAT_THRESHOLD,
+) -> npt.NDArray[np.int64]:
+    """Label each snapshot by mid-price direction ``horizon`` steps ahead.
+
+    Note on calibration: the PRD's nominal ``k=5`` / ``0.01%`` yields a degenerate
+    all-flat labelling on this event-resolution ITCH slice — five events span
+    microseconds, over which the mid almost never moves a full tick. Following the
+    DeepLOB methodology (Zhang et al. 2019), which calibrates the horizon and
+    threshold per stock to balance classes, the training entry point passes a
+    longer horizon and a session-calibrated threshold; both remain parameters with
+    the PRD values as defaults.
+    """
     labels = np.full(mids.shape[0], LABEL_FLAT, dtype=np.int64)
     future = np.empty_like(mids)
     future[:-horizon] = mids[horizon:]
     future[-horizon:] = mids[-horizon:]  # tail is unlabelled and later masked out.
     with np.errstate(divide="ignore", invalid="ignore"):
         returns = np.where(mids > 0, (future - mids) / mids, 0.0)
-    labels[returns > LABEL_FLAT_THRESHOLD] = LABEL_UP
-    labels[returns < -LABEL_FLAT_THRESHOLD] = LABEL_DOWN
+    labels[returns > flat_threshold] = LABEL_UP
+    labels[returns < -flat_threshold] = LABEL_DOWN
     return labels
 
 
@@ -125,11 +151,12 @@ class LOBWindowDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
         snapshots: FloatArray,
         labels: npt.NDArray[np.int64],
         window: int = DEEPLOB_WINDOW,
+        horizon: int = LABEL_HORIZON_K,
     ) -> None:
         self._snapshots = snapshots.astype(np.float32)
         self._labels = labels
         self._window = window
-        self._n = snapshots.shape[0] - window - LABEL_HORIZON_K + 1
+        self._n = snapshots.shape[0] - window - horizon + 1
 
     def __len__(self) -> int:
         return max(self._n, 0)
@@ -154,11 +181,18 @@ class DatasetSplits:
 
 
 def build_splits(
-    message_csv: str | Path, max_snapshots: int | None = None, skip: int = 0
+    message_csv: str | Path,
+    max_snapshots: int | None = None,
+    skip: int = 0,
+    horizon: int = LABEL_HORIZON_K,
+    flat_threshold: float = LABEL_FLAT_THRESHOLD,
+    cache_path: str | Path | None = None,
 ) -> DatasetSplits:
     """Build chronological 60/20/20 splits with leakage-free normalization."""
-    snapshots, mids = build_snapshot_matrix(message_csv, max_snapshots, skip=skip)
-    labels = make_labels(mids)
+    snapshots, mids = build_snapshot_matrix(
+        message_csv, max_snapshots, skip=skip, cache_path=cache_path
+    )
+    labels = make_labels(mids, horizon=horizon, flat_threshold=flat_threshold)
 
     n = snapshots.shape[0]
     train_end = int(n * TRAIN_FRACTION)
@@ -168,9 +202,9 @@ def build_splits(
     normed = normalizer.transform(snapshots)
 
     splits = DatasetSplits(
-        train=LOBWindowDataset(normed[:train_end], labels[:train_end]),
-        val=LOBWindowDataset(normed[train_end:val_end], labels[train_end:val_end]),
-        test=LOBWindowDataset(normed[val_end:], labels[val_end:]),
+        train=LOBWindowDataset(normed[:train_end], labels[:train_end], horizon=horizon),
+        val=LOBWindowDataset(normed[train_end:val_end], labels[train_end:val_end], horizon=horizon),
+        test=LOBWindowDataset(normed[val_end:], labels[val_end:], horizon=horizon),
         normalizer=normalizer,
     )
     log.info(
