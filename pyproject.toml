@@ -63,6 +63,8 @@ ignore = ["ANN401"]
 # Tests may use assert-heavy style and untyped fixtures.
 "tests/**" = ["ANN", "N802", "N803"]
 "argus/api/grpc/generated/*" = ["ALL"]
+# gRPC servicer methods must mirror the PascalCase proto RPC names.
+"argus/api/grpc/server.py" = ["N802"]
 
 [tool.mypy]
 strict = true
@@ -70,6 +72,12 @@ python_version = "3.11"
 plugins = []
 # Generated protobuf stubs and third-party libraries without stubs are excluded.
 exclude = ["argus/api/grpc/generated/", "argus/lob/lob_engine.pyx"]
+
+[[tool.mypy.overrides]]
+module = ["argus.api.grpc.generated.*"]
+ignore_errors = true
+follow_imports = "skip"
+follow_imports_for_stubs = true
 
 [[tool.mypy.overrides]]
 module = [

@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package argus;
+
+// Level of the reconstructed book.
+message Level {
+  double price = 1;
+  double size = 2;
+  double order_count = 3;
+}
+
+message LOBRequest {
+  string symbol = 1;
+  int32 levels = 2;
+}
+
+message LOBResponse {
+  string symbol = 1;
+  int64 timestamp_ns = 2;
+  repeated Level bids = 3;
+  repeated Level asks = 4;
+}
+
+message FeaturesRequest {
+  string symbol = 1;
+}
+
+message FeaturesResponse {
+  string symbol = 1;
+  int64 timestamp_ns = 2;
+  double mid_price = 3;
+  double micro_price = 4;
+  double spread_bps = 5;
+  double ofi_10 = 6;
+  double queue_imb_1 = 7;
+  double hawkes_intensity = 8;
+}
+
+message PredictionRequest {
+  string symbol = 1;
+}
+
+message PredictionResponse {
+  string symbol = 1;
+  int64 timestamp_ns = 2;
+  double pred_up = 3;
+  double pred_flat = 4;
+  double pred_down = 5;
+}
+
+message BacktestRequest {
+  string strategy = 1;
+}
+
+message BacktestResponse {
+  string strategy = 1;
+  double sharpe = 2;
+  double monte_carlo_p_value = 3;
+  double max_drawdown = 4;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+}
+
+service ArgusService {
+  rpc GetLOB(LOBRequest) returns (LOBResponse);
+  rpc GetFeatures(FeaturesRequest) returns (FeaturesResponse);
+  rpc GetPrediction(PredictionRequest) returns (PredictionResponse);
+  rpc StreamPredictions(PredictionRequest) returns (stream PredictionResponse);
+  rpc GetBacktest(BacktestRequest) returns (BacktestResponse);
+  rpc HealthCheck(HealthRequest) returns (HealthResponse);
+}

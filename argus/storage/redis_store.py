@@ -8,6 +8,8 @@ to a no-op if the module is absent so the store also works on vanilla Redis.
 
 from __future__ import annotations
 
+from typing import Any
+
 import msgpack
 import redis.asyncio as aioredis
 from redis.exceptions import ResponseError
@@ -35,12 +37,24 @@ class RedisFeatureStore:
         await self._redis.set(key, msgpack.packb(tick.to_mapping(), use_bin_type=True))
         await self._append_timeseries(tick)
 
-    async def get_latest(self, symbol: str) -> dict[str, object] | None:
+    async def get_latest(self, symbol: str) -> dict[str, Any] | None:
         """Return the latest stored feature mapping, or ``None`` if absent."""
         raw = await self._redis.get(f"argus:latest:{symbol}")
         if raw is None:
             return None
-        data: dict[str, object] = msgpack.unpackb(raw, raw=False)
+        data: dict[str, Any] = msgpack.unpackb(raw, raw=False)
+        return data
+
+    async def set_latest_lob(self, symbol: str, snapshot: dict[str, object]) -> None:
+        """Store the latest top-N book snapshot for the API's GetLOB endpoint."""
+        key = f"argus:lob_latest:{symbol}"
+        await self._redis.set(key, msgpack.packb(snapshot, use_bin_type=True))
+
+    async def get_latest_lob(self, symbol: str) -> dict[str, Any] | None:
+        raw = await self._redis.get(f"argus:lob_latest:{symbol}")
+        if raw is None:
+            return None
+        data: dict[str, Any] = msgpack.unpackb(raw, raw=False)
         return data
 
     async def _append_timeseries(self, tick: FeatureTick) -> None:
