@@ -1,0 +1,100 @@
+[build-system]
+requires = ["setuptools>=68", "wheel", "Cython>=3.0", "numpy>=1.26"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "argus"
+version = "2.0.0"
+description = "LOB reconstruction and microstructure analytics engine on NASDAQ ITCH 5.0 data"
+authors = [{ name = "Arnav Kamath", email = "arnavkamath2802@gmail.com" }]
+requires-python = ">=3.11"
+readme = "README.md"
+
+# Runtime dependencies. Pinned loosely — the lockfile is the source of truth for CI.
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "sortedcontainers>=2.4",
+    "structlog>=24.1",
+    "msgpack>=1.0",
+    "redis>=5.0",
+    "asyncpg>=0.29",
+    "torch>=2.2",
+    "onnxruntime>=1.17",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "websockets>=12.0",
+    "grpcio>=1.62",
+    "grpcio-tools>=1.62",
+    "prometheus-client>=0.20",
+    "opentelemetry-api>=1.24",
+    "opentelemetry-sdk>=1.24",
+    "alembic>=1.13",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "pytest-benchmark>=4.0",
+    "pytest-cov>=5.0",
+    "hypothesis>=6.100",
+    "ruff>=0.4",
+    "mypy>=1.10",
+    "cython>=3.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["argus*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "ANN", "B", "SIM"]
+# ANN101/ANN102 (self/cls annotations) are deprecated and noisy; the rest stay strict.
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests may use assert-heavy style and untyped fixtures.
+"tests/**" = ["ANN", "N802", "N803"]
+"argus/api/grpc/generated/*" = ["ALL"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+plugins = []
+# Generated protobuf stubs and third-party libraries without stubs are excluded.
+exclude = ["argus/api/grpc/generated/", "argus/lob/lob_engine.pyx"]
+
+[[tool.mypy.overrides]]
+module = [
+    "sortedcontainers.*",
+    "onnxruntime.*",
+    "msgpack.*",
+    "grpc.*",
+    "prometheus_client.*",
+    "pandas.*",
+    "scipy.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-q --strict-markers"
+markers = [
+    "integration: requires TimescaleDB and Redis (testcontainers)",
+    "benchmark: performance benchmarks (pytest-benchmark)",
+    "slow: long-running tests over the full dataset",
+]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+omit = [
+    "argus/api/grpc/generated/*",
+    "*/__main__.py",
+]

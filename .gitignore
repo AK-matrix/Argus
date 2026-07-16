@@ -1,0 +1,40 @@
+# Data — never committed. Raw ITCH is 13 GB; processed CSVs are regenerable.
+data/itch/
+data/processed/
+*.csv
+!tests/**/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Cython build artifacts
+argus/lob/*.c
+argus/lob/*.so
+argus/lob/*.pyd
+argus/lob/*.html
+
+# ML checkpoints — regenerable; the exported ONNX model is tracked via git-lfs.
+checkpoints/
+*.pt
+*.pth
+
+# Tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.hypothesis/
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/

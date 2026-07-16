@@ -1,0 +1,1 @@
+"""argus.ingestion package."""
