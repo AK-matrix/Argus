@@ -43,6 +43,7 @@ dev = [
     "ruff>=0.4",
     "mypy>=1.10",
     "cython>=3.0",
+    "fakeredis>=2.20",
 ]
 
 [tool.setuptools.packages.find]
