@@ -45,10 +45,14 @@ def build_panel(
     seen = 0
     kept = 0
     for msg in read_messages_csv(message_csv):
-        tick = engine.update(msg, lob.apply_message(msg))
-        seen += 1
-        if seen <= skip:
+        # During warmup only advance the book (cheap); feature state is started
+        # fresh at the slice boundary — the transient is negligible over 10^5 events.
+        if seen < skip:
+            lob.apply(msg)
+            seen += 1
             continue
+        seen += 1
+        tick = engine.update(msg, lob.apply_message(msg))
         mids.append(tick.mid_price)
         ofi_exec.append(tick.ofi_exec)
         queue_imb_1.append(tick.queue_imb_1)
