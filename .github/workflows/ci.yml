@@ -71,5 +71,9 @@ jobs:
       - run: pip install --upgrade pip && pip install -e ".[dev]"
       - name: build cython extension
         run: python setup.py build_ext --inplace
+      - name: confirm compiled engine is importable
+        # Fail loudly rather than silently benchmarking the pure-Python fallback,
+        # which would make the >500K assertion meaningless.
+        run: python -c "from argus.lob import cython_available; assert cython_available(), 'Cython engine did not load'; print('cython engine active')"
       - name: throughput benchmark
-        run: pytest tests/load -q --benchmark-only
+        run: pytest tests/load -q -s --benchmark-only

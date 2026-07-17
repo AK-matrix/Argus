@@ -10,12 +10,9 @@ list cannot provide — hence this small intrusive list.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Generic, TypeVar
-
-T = TypeVar("T")
 
 
-class DLLNode(Generic[T]):
+class DLLNode[T]:
     """A list node. ``prev``/``next`` are ``None`` at the ends."""
 
     __slots__ = ("value", "prev", "next")
@@ -26,7 +23,7 @@ class DLLNode(Generic[T]):
         self.next: DLLNode[T] | None = None
 
 
-class DoublyLinkedList(Generic[T]):
+class DoublyLinkedList[T]:
     """FIFO doubly-linked list. ``append`` is O(1); ``remove`` is O(1)."""
 
     __slots__ = ("head", "tail", "_size")

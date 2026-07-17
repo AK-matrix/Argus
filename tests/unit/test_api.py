@@ -2,17 +2,25 @@
 
 State is seeded through a fakeredis-backed store, so both front-ends are
 exercised end to end without a live Redis or a running pipeline.
+
+The REST app is driven through ``httpx.ASGITransport`` rather than starlette's
+``TestClient``: TestClient's required http backend changed between starlette
+versions (httpx -> httpx2), whereas ASGITransport is httpx's own stable API and
+talks to the ASGI app directly.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import fakeredis.aioredis
 import grpc
 import pytest
-from starlette.testclient import TestClient
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 
 from argus.api.backend import ArgusBackend
 from argus.api.grpc.generated import argus_pb2, argus_pb2_grpc
@@ -57,9 +65,18 @@ async def backend(tmp_path: Path) -> ArgusBackend:
     return await _seed_backend(tmp_path)
 
 
-def test_rest_lob_returns_levels(backend: ArgusBackend) -> None:
-    with TestClient(create_app(backend=backend)) as client:
-        resp = client.get("/v1/lob/AAPL?levels=20")
+@asynccontextmanager
+async def _client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """An httpx client wired straight to the ASGI app (no network, no TestClient)."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://argus.test"
+    ) as client:
+        yield client
+
+
+async def test_rest_lob_returns_levels(backend: ArgusBackend) -> None:
+    async with _client(create_app(backend=backend)) as client:
+        resp = await client.get("/v1/lob/AAPL?levels=20")
         assert resp.status_code == 200
         body = resp.json()
         assert body["symbol"] == "AAPL"
@@ -67,26 +84,26 @@ def test_rest_lob_returns_levels(backend: ArgusBackend) -> None:
         assert body["bids"][0]["price"] < body["asks"][0]["price"]
 
 
-def test_rest_features_and_prediction(backend: ArgusBackend) -> None:
-    with TestClient(create_app(backend=backend)) as client:
-        feats = client.get("/v1/features/AAPL").json()
+async def test_rest_features_and_prediction(backend: ArgusBackend) -> None:
+    async with _client(create_app(backend=backend)) as client:
+        feats = (await client.get("/v1/features/AAPL")).json()
         assert feats["symbol"] == "AAPL"
         assert "mid_price" in feats
 
-        pred = client.get("/v1/prediction/AAPL").json()
+        pred = (await client.get("/v1/prediction/AAPL")).json()
         assert abs(pred["pred_up"] + pred["pred_flat"] + pred["pred_down"] - 1.0) < 1e-6
 
 
-def test_rest_backtest_and_health(backend: ArgusBackend) -> None:
-    with TestClient(create_app(backend=backend)) as client:
-        assert client.get("/health").json() == {"status": "ok"}
-        bt = client.get("/v1/backtest").json()
+async def test_rest_backtest_and_health(backend: ArgusBackend) -> None:
+    async with _client(create_app(backend=backend)) as client:
+        assert (await client.get("/health")).json() == {"status": "ok"}
+        bt = (await client.get("/v1/backtest")).json()
         assert bt[0]["strategy"] == "ofi_signal"
 
 
-def test_rest_missing_symbol_is_404(backend: ArgusBackend) -> None:
-    with TestClient(create_app(backend=backend)) as client:
-        assert client.get("/v1/features/TSLA").status_code == 404
+async def test_rest_missing_symbol_is_404(backend: ArgusBackend) -> None:
+    async with _client(create_app(backend=backend)) as client:
+        assert (await client.get("/v1/features/TSLA")).status_code == 404
 
 
 async def test_grpc_get_prediction_and_lob(backend: ArgusBackend) -> None:
